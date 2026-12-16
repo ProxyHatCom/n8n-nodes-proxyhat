@@ -1,6 +1,5 @@
 import type {
 	IAuthenticateGeneric,
-	ICredentialTestRequest,
 	ICredentialType,
 	INodeProperties,
 } from 'n8n-workflow';
@@ -78,17 +77,6 @@ export class ProxyHatApi implements ICredentialType {
 			headers: {
 				Authorization: '=Bearer {{$credentials.apiKey}}',
 			},
-		},
-	};
-
-	// "Test credential" button. Validates the account API key against the
-	// management API — a 200 from /sub-users means the key is good. This only
-	// applies to the apiKey mode; the gateway username/password mode has no
-	// account-API surface to test against.
-	test: ICredentialTestRequest = {
-		request: {
-			baseURL: 'https://api.proxyhat.com/v1',
-			url: '/sub-users',
 		},
 	};
 }
