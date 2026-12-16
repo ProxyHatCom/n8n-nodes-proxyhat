@@ -67,7 +67,7 @@ export interface SubUserLike {
  */
 export function isUsableSubUser(s: SubUserLike): boolean {
 	if (s.suspended_at) return false;
-	if (s.lifecycle_status && s.lifecycle_status !== 'active') return false;
+	if (s.lifecycle_status !== 'active') return false;
 	if (s.provisioning) return false;
 	if (s.is_traffic_limited === false) return true;
 	return s.used_traffic < s.traffic_limit;
@@ -113,17 +113,31 @@ export async function resolveGatewayCredentials(
 }
 
 /**
- * A city is only resolvable together with its region: assembled without one the
- * gateway rejects the login. Fail early with a message that says how to fix it.
+ * A region needs a country and a city needs a region (and so a country): assembled
+ * without them the gateway rejects the login. Fail early with a message that says
+ * how to fix it.
  */
-export function assertCityHasRegion(options: { region?: string; city?: string }): void {
+export function assertCityHasRegion(options: {
+	country?: string;
+	region?: string;
+	city?: string;
+}): void {
+	const unset = (v?: string) => {
+		const t = trimmed(v);
+		return !t || t.toLowerCase() === 'any';
+	};
 	const city = trimmed(options.city);
 	const region = trimmed(options.region);
-	if (city && (!region || region.toLowerCase() === 'any')) {
+	const example = 'e.g. Country "us", Region "new_york", City "new_york_city"';
+	if (city && unset(options.region)) {
 		throw new Error(
 			`ProxyHat: city "${city}" needs a region. A city on its own does not connect; ` +
-				'set the Region as well, e.g. Country "us", Region "new_york", City "new_york_city". ' +
-				'Use the codes from the Locations lists.',
+				`set the Region as well, ${example}. Use the codes from the Locations lists.`,
+		);
+	}
+	if ((city || region) && unset(options.country)) {
+		throw new Error(
+			`ProxyHat: a ${city ? 'city' : 'region'} needs a country. Set the Country as well, ${example}.`,
 		);
 	}
 }

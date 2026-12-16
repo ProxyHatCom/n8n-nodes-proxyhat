@@ -77,6 +77,13 @@ describe('city requires region', () => {
 		);
 	});
 
+	it('rejects a region or city without a country', () => {
+		expect(() => buildProxyConnection(creds, { region: 'new_york' })).toThrow(/needs a country/);
+		expect(() =>
+			buildProxyConnection(creds, { country: 'any', region: 'new_york', city: 'new_york_city' }),
+		).toThrow(/needs a country/);
+	});
+
 	it('builds country + region + city in grammar order', () => {
 		const c = buildProxyConnection(creds, { country: 'us', region: 'new_york', city: 'new_york_city' });
 		expect(c.username).toBe('user-country-us-region-new_york-city-new_york_city');
@@ -102,8 +109,8 @@ describe('resolveGatewayCredentials', () => {
 
 	it('auto-picks the first active sub-user from an API key', async () => {
 		listMock.mockResolvedValue([
-			{ uuid: '1', name: 'dead', suspended_at: '2026-01-01', traffic_limit: 0, used_traffic: 0, proxy_username: 'x', proxy_password: 'y' },
-			{ uuid: '2', name: 'live', suspended_at: null, traffic_limit: 0, is_traffic_limited: false, used_traffic: 5, proxy_username: 'gwu', proxy_password: 'gwp' },
+			{ uuid: '1', name: 'dead', suspended_at: '2026-01-01', lifecycle_status: 'active', traffic_limit: 0, used_traffic: 0, proxy_username: 'x', proxy_password: 'y' },
+			{ uuid: '2', name: 'live', suspended_at: null, lifecycle_status: 'active', traffic_limit: 0, is_traffic_limited: false, used_traffic: 5, proxy_username: 'gwu', proxy_password: 'gwp' },
 		]);
 		expect(await resolveGatewayCredentials({ apiKey: 'ph_key' })).toEqual({
 			username: 'gwu',
@@ -113,8 +120,8 @@ describe('resolveGatewayCredentials', () => {
 
 	it('skips sub-users that are out of traffic', async () => {
 		listMock.mockResolvedValue([
-			{ uuid: '1', name: 'full', suspended_at: null, traffic_limit: 100, used_traffic: 100, proxy_username: 'x', proxy_password: 'y' },
-			{ uuid: '2', name: 'ok', suspended_at: null, traffic_limit: 100, used_traffic: 10, proxy_username: 'gwu', proxy_password: 'gwp' },
+			{ uuid: '1', name: 'full', suspended_at: null, lifecycle_status: 'active', traffic_limit: 100, used_traffic: 100, proxy_username: 'x', proxy_password: 'y' },
+			{ uuid: '2', name: 'ok', suspended_at: null, lifecycle_status: 'active', traffic_limit: 100, used_traffic: 10, proxy_username: 'gwu', proxy_password: 'gwp' },
 		]);
 		expect(await resolveGatewayCredentials({ apiKey: 'ph_key' })).toEqual({
 			username: 'gwu',
@@ -124,8 +131,8 @@ describe('resolveGatewayCredentials', () => {
 
 	it('treats a capped sub-user with traffic_limit 0 as having NO traffic', async () => {
 		listMock.mockResolvedValue([
-			{ uuid: '1', name: 'zero', suspended_at: null, is_traffic_limited: true, traffic_limit: 0, used_traffic: 0, proxy_username: 'x', proxy_password: 'y' },
-			{ uuid: '2', name: 'prov', suspended_at: null, provisioning: true, traffic_limit: 100, used_traffic: 0, proxy_username: 'x', proxy_password: 'y' },
+			{ uuid: '1', name: 'zero', suspended_at: null, lifecycle_status: 'active', is_traffic_limited: true, traffic_limit: 0, used_traffic: 0, proxy_username: 'x', proxy_password: 'y' },
+			{ uuid: '2', name: 'prov', suspended_at: null, lifecycle_status: 'active', provisioning: true, traffic_limit: 100, used_traffic: 0, proxy_username: 'x', proxy_password: 'y' },
 			{ uuid: '3', name: 'del', suspended_at: null, lifecycle_status: 'deleting', traffic_limit: 100, used_traffic: 0, proxy_username: 'x', proxy_password: 'y' },
 			{ uuid: '4', name: 'ok', suspended_at: null, lifecycle_status: 'active', provisioning: false, traffic_limit: 100, used_traffic: 1, proxy_username: 'gwu', proxy_password: 'gwp' },
 		]);
@@ -137,8 +144,8 @@ describe('resolveGatewayCredentials', () => {
 
 	it('picks a named sub-user when subUser is given', async () => {
 		listMock.mockResolvedValue([
-			{ uuid: '1', name: 'us-pool', suspended_at: null, traffic_limit: 0, used_traffic: 0, proxy_username: 'usu', proxy_password: 'usp' },
-			{ uuid: '2', name: 'eu-pool', suspended_at: null, traffic_limit: 0, used_traffic: 0, proxy_username: 'euu', proxy_password: 'eup' },
+			{ uuid: '1', name: 'us-pool', suspended_at: null, lifecycle_status: 'active', traffic_limit: 0, used_traffic: 0, proxy_username: 'usu', proxy_password: 'usp' },
+			{ uuid: '2', name: 'eu-pool', suspended_at: null, lifecycle_status: 'active', traffic_limit: 0, used_traffic: 0, proxy_username: 'euu', proxy_password: 'eup' },
 		]);
 		expect(await resolveGatewayCredentials({ apiKey: 'ph_key', subUser: 'eu-pool' })).toEqual({
 			username: 'euu',
@@ -152,7 +159,7 @@ describe('resolveGatewayCredentials', () => {
 
 	it('throws when no sub-user is usable', async () => {
 		listMock.mockResolvedValue([
-			{ uuid: '1', name: 'dead', suspended_at: '2026-01-01', traffic_limit: 0, used_traffic: 0, proxy_username: 'x', proxy_password: 'y' },
+			{ uuid: '1', name: 'dead', suspended_at: '2026-01-01', lifecycle_status: 'active', traffic_limit: 0, used_traffic: 0, proxy_username: 'x', proxy_password: 'y' },
 		]);
 		await expect(resolveGatewayCredentials({ apiKey: 'ph_key' })).rejects.toThrow(
 			/no usable sub-user/,

@@ -245,7 +245,51 @@ export class ProxyHat implements INodeType {
 				type: 'collection',
 				placeholder: 'Add Field',
 				default: {},
-				displayOptions: { show: { resource: ['subUser'], operation: ['create', 'update'] } },
+				displayOptions: { show: { resource: ['subUser'], operation: ['create'] } },
+				options: [
+					{
+						displayName: 'Traffic Limit (Bytes)',
+						name: 'trafficLimitBytes',
+						type: 'number',
+						typeOptions: { minValue: 0 },
+						default: 0,
+						description: 'Exact cap in integer bytes. Overrides the Traffic Limit (GB) field. 0 means NO traffic.',
+					},
+					{
+						displayName: 'Name',
+						name: 'name',
+						type: 'string',
+						default: '',
+						description: 'Label, up to 40 characters',
+					},
+					{
+						displayName: 'Notes',
+						name: 'notes',
+						type: 'string',
+						default: '',
+					},
+					{
+						displayName: 'Sub-User Group ID',
+						name: 'sub_user_group_id',
+						type: 'string',
+						default: '',
+					},
+					{
+						displayName: '2FA Code',
+						name: 'twofa_code',
+						type: 'string',
+						default: '',
+						description: 'Required by the API when two-factor auth is enabled on the account',
+					},
+				],
+			},
+			{
+				displayName: 'Additional Fields',
+				name: 'subUserFields',
+				type: 'collection',
+				placeholder: 'Add Field',
+				default: {},
+				displayOptions: { show: { resource: ['subUser'], operation: ['update'] } },
 				options: [
 					{
 						displayName: 'Traffic Limit (GB)',
@@ -254,7 +298,7 @@ export class ProxyHat implements INodeType {
 						typeOptions: { minValue: 0, numberPrecision: 3 },
 						default: 1,
 						description:
-							'Update only: new cap in GB (1 GB = 10^9 bytes). 0 means NO traffic. Ignored when Traffic Limit (Bytes) is set.',
+							'new cap in GB (1 GB = 10^9 bytes). 0 means NO traffic. Ignored when Traffic Limit (Bytes) is set.',
 					},
 					{
 						displayName: 'Traffic Limit (Bytes)',
@@ -283,7 +327,7 @@ export class ProxyHat implements INodeType {
 						type: 'string',
 						typeOptions: { password: true },
 						default: '',
-						description: 'Update only: new gateway password (9-40 letters and digits)',
+						description: 'new gateway password (9-40 letters and digits)',
 					},
 					{
 						displayName: 'Sub-User Group ID',

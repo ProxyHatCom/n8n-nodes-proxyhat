@@ -60,8 +60,10 @@ export async function loadCities(this: ILoadOptionsFunctions): Promise<INodeProp
 	const country = sibling(this, 'country');
 	if (!country) return [ANY];
 	const region = sibling(this, 'region');
-	let cities = await fetchList.call(this, `/locations/${encodeURIComponent(country)}/cities`);
-	// A city is only valid together with its region: show just that region's cities.
-	if (region) cities = cities.filter((c) => c.region_code === region);
+	// A city is only valid together with its region: offer none until one is picked.
+	if (!region) return [ANY];
+	const cities = (await fetchList.call(this, `/locations/${encodeURIComponent(country)}/cities`)).filter(
+		(c) => c.region_code === region,
+	);
 	return [ANY, ...toOptions(cities)];
 }
