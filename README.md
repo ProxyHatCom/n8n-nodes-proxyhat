@@ -36,11 +36,17 @@ Create a **ProxyHat API** credential. Two ways to authenticate:
 |---|---|
 | **API Key** | Your ProxyHat account API key. Auto-selects an active sub-user with remaining traffic. |
 | **Sub-User** | Optional. Pin a specific sub-user by name or UUID (with an API key). |
-| **Gateway Username / Password** | A sub-user's `proxy_username` / `proxy_password` — skips the account API. |
+| **Gateway Username / Password** | A sub-user's `proxy_username` / `proxy_password` — skips the account API. Works for the **Proxy** resource only. |
+
+The **Test** button checks the API key in API Key mode; in gateway mode it only checks that both fields are filled in.
 
 Get an API key at [proxyhat.com](https://proxyhat.com?utm_source=github&utm_medium=readme&utm_campaign=n8n).
 
-## Operations
+## Resources
+
+Pick a **Resource** on the node. **Proxy** (the default, and the only one older workflows use) builds gateway URLs; **Sub-User**, **Usage**, **Location** and **Account** call the ProxyHat REST API (`https://api.proxyhat.com/v1`) with your API key, so they need **API Key** authentication.
+
+## Proxy operations
 
 ### Get Proxy URL
 
@@ -59,7 +65,7 @@ Output:
 }
 ```
 
-Protocol can be `http` (port 8080) or `socks5` (port 1080).
+Protocol can be `http` (port 8080) or `socks5` (port 1080). SOCKS URLs use `socks5h://`, so DNS is resolved by the gateway rather than on your machine.
 
 ### Fetch URL
 
@@ -75,15 +81,28 @@ Fetches a URL directly through the residential proxy (HTTP gateway) and returns 
 
 Set the URL and method (GET / HEAD / POST / PUT / DELETE) on the node.
 
+## REST resources
+
+| Resource | Operations | Notes |
+|---|---|---|
+| **Sub-User** | Get Many, Get, Create, Update, Delete | `traffic_limit` is integer bytes (1 GB = 10^9). Use **Traffic Limit (GB)** or the exact **Traffic Limit (Bytes)** field (bytes wins). A limit of **0 means the sub-user gets no traffic**, not unlimited. Update and Delete send the UUID in both path and body. |
+| **Usage** | Get Traffic Series, Get Period Total | Sub-user UUID or `All Users`; period 24h / 7d / 30d / 90d; IANA timezone. The series returns one item per bucket with `bytes` and `gb`; the total returns `total_bytes` and `total_gb`. |
+| **Location** | Get Countries, Get Regions, Get Cities | Optional country / region filters; pages through all results. |
+| **Account** | Get | Email and traffic breakdown (`GET /auth/user`). |
+
+With API Key authentication and no pinned sub-user, the Proxy resource picks the first sub-user that is active (not suspended or provisioning) and either has no traffic cap or has used less than its cap. A sub-user with limit 0 is never selected.
+
+The node is also usable as a tool by n8n AI agents.
+
 ## Targeting & sticky sessions
 
-Both operations expose the same targeting parameters:
+Country, Region and City are pickers loaded from ProxyHat's public location lists. Both proxy operations expose the same targeting parameters:
 
 | Parameter | Example | Effect |
 |---|---|---|
 | **Country** | `us` | ISO country code to exit from. Blank = any. |
-| **Region** | `california` | State / region slug. |
-| **City** | `new_york` | City slug. |
+| **Region** | `new_york` | State / region code. Required when a City is set. |
+| **City** | `new_york_city` | City code. Needs a Country and a Region, e.g. `us` / `new_york` / `new_york_city`; the node errors out otherwise. |
 | **IP Quality Filter** | `high` | AI IP-quality / speed tier. |
 | **Sticky Session** | on | Keep one residential IP instead of rotating a fresh one each request. |
 | **Sticky TTL** | `30m` | How long to hold the sticky IP (`30m`, `12h`, …). |
