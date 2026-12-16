@@ -5,7 +5,9 @@ import {
 	gbToBytes,
 	resolveTrafficLimit,
 	seriesToRows,
+	unwrapLocations,
 	unwrapPayload,
+	safeUuid,
 } from '../nodes/ProxyHat/rest';
 
 describe('gbToBytes', () => {
@@ -52,5 +54,34 @@ describe('response helpers', () => {
 			{ label: 'a', bytes: 1_000_000_000, gb: 1 },
 			{ label: 'b', bytes: 0, gb: 0 },
 		]);
+	});
+});
+
+describe('unwrapLocations', () => {
+	it('reads { data, meta.has_more } and drops the "any" row', () => {
+		const out = unwrapLocations({
+			data: [
+				{ code: 'any', name: 'Random' },
+				{ code: 'us', name: 'United States' },
+			],
+			meta: { has_more: true },
+		});
+		expect(out.rows).toEqual([{ code: 'us', name: 'United States' }]);
+		expect(out.hasMore).toBe(true);
+		expect(unwrapLocations({ data: [] }).hasMore).toBe(false);
+		expect(unwrapLocations(undefined).rows).toEqual([]);
+	});
+});
+
+describe('safeUuid', () => {
+	it('accepts a UUID', () => {
+		expect(safeUuid('123e4567-e89b-12d3-a456-426614174000')).toBe(
+			'123e4567-e89b-12d3-a456-426614174000',
+		);
+	});
+	it('rejects path traversal and other junk', () => {
+		expect(() => safeUuid('../profile/api-keys/5')).toThrow(/valid sub-user UUID/);
+		expect(() => safeUuid('')).toThrow();
+		expect(() => safeUuid(undefined)).toThrow();
 	});
 });

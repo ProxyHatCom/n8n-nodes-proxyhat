@@ -20,7 +20,7 @@ import {
 	type ProxyHatTargetingOptions,
 } from './proxy';
 import { loadCities, loadCountries, loadRegions } from './locations';
-import { API_BASE, buildSubUserBody, seriesToRows, unwrapPayload, BYTES_PER_GB } from './rest';
+import { API_BASE, buildSubUserBody, seriesToRows, unwrapPayload, unwrapLocations, safeUuid, BYTES_PER_GB } from './rest';
 
 export class ProxyHat implements INodeType {
 	description: INodeTypeDescription = {
@@ -611,7 +611,7 @@ export class ProxyHat implements INodeType {
 					});
 					continue;
 				}
-				if (error instanceof NodeOperationError) throw error;
+				if (error instanceof NodeOperationError || error instanceof NodeApiError) throw error;
 				throw new NodeOperationError(this.getNode(), error as Error, { itemIndex: i });
 			}
 		}
@@ -644,11 +644,11 @@ async function executeRest(
 			const res = unwrapPayload(await api('GET', '/sub-users'));
 			return asRows(res);
 		}
-		const uuid = operation === 'create' ? '' : (this.getNodeParameter('uuid', i) as string);
+		const uuid = operation === 'create' ? '' : safeUuid(this.getNodeParameter('uuid', i));
 		if (operation === 'get') return asRows(unwrapPayload(await api('GET', `/sub-users/${uuid}`)));
 		if (operation === 'delete') {
 			const twofa = this.getNodeParameter('deleteTwofa', i, '') as string;
-			const body: IDataObject = { uuid };
+			const body: IDataObject = { uuid: decodeURIComponent(uuid) };
 			if (twofa) body.twofa_code = twofa;
 			return asRows(unwrapPayload(await api('DELETE', `/sub-users/${uuid}`, body)));
 		}
@@ -671,7 +671,7 @@ async function executeRest(
 			return asRows(unwrapPayload(await api('POST', '/sub-users', body)));
 		}
 		// update: uuid goes in the path AND the body (the body wins server-side).
-		return asRows(unwrapPayload(await api('PUT', `/sub-users/${uuid}`, { ...body, uuid })));
+		return asRows(unwrapPayload(await api('PUT', `/sub-users/${uuid}`, { ...body, uuid: decodeURIComponent(uuid) })));
 	}
 
 	if (resource === 'usage') {
@@ -698,9 +698,11 @@ async function executeRest(
 		const path = `/locations/${operation}`;
 		const out: IDataObject[] = [];
 		for (let offset = 0; ; offset += 500) {
-			const page = asRows(unwrapPayload(await api('GET', path, undefined, { ...qs, offset })));
-			out.push(...page);
-			if (page.length < 500) break;
+			const { rows, hasMore } = unwrapLocations(
+				await api('GET', path, undefined, { ...qs, offset }),
+			);
+			out.push(...(rows as IDataObject[]));
+			if (!hasMore) break;
 		}
 		return out;
 	}

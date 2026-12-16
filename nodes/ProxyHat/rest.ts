@@ -74,3 +74,33 @@ export function seriesToRows(series: { labels?: string[]; data?: number[] }): Ar
 		gb: (data[i] ?? 0) / BYTES_PER_GB,
 	}));
 }
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Validate a sub-user UUID before it goes into a URL path. Without this a value
+ * like `../profile/api-keys/5` would turn a sub-user Delete into another endpoint.
+ */
+export function safeUuid(value: unknown): string {
+	const uuid = typeof value === 'string' ? value.trim() : '';
+	if (!UUID_RE.test(uuid)) {
+		throw new Error(`ProxyHat: "${String(value)}" is not a valid sub-user UUID.`);
+	}
+	return encodeURIComponent(uuid);
+}
+
+/**
+ * `/v1/locations/*` answers `{ data: [...], meta: { has_more } }` (no `payload`).
+ * Drops the synthetic "Random" row (`code: "any"`).
+ */
+export function unwrapLocations(response: unknown): {
+	rows: Array<Record<string, unknown>>;
+	hasMore: boolean;
+} {
+	const r = (response ?? {}) as { data?: unknown; meta?: { has_more?: boolean } };
+	const data = Array.isArray(r.data) ? (r.data as Array<Record<string, unknown>>) : [];
+	return {
+		rows: data.filter((row) => row.code !== 'any'),
+		hasMore: r.meta?.has_more === true,
+	};
+}

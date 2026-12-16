@@ -90,6 +90,10 @@ Set the URL and method (GET / HEAD / POST / PUT / DELETE) on the node.
 | **Location** | Get Countries, Get Regions, Get Cities | Optional country / region filters; pages through all results. |
 | **Account** | Get | Email and traffic breakdown (`GET /auth/user`). |
 
+**Warning:** Sub-User Get Many and Get return each sub-user's `proxy_password`, and n8n stores node output in the execution history. Remove the field (e.g. with an Edit Fields node) or turn off saving of execution data for such workflows.
+
+**Sub-User Get needs the ProxyHat API from 2026-12-16** (`GET /sub-users/{uuid}` is not live on older deployments); the other operations work on all.
+
 With API Key authentication and no pinned sub-user, the Proxy resource picks the first sub-user that is active (not suspended or provisioning) and either has no traffic cap or has used less than its cap. A sub-user with limit 0 is never selected.
 
 The node is also usable as a tool by n8n AI agents.
