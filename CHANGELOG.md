@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Docs
+- `examples/workflows/`: three importable workflows on the ProxyHat API (residential scrape, geo price check with Slack digest, low-traffic Slack alert).
+
 ## 0.2.0
 
 ### Added

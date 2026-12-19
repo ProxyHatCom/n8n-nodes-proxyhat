@@ -113,6 +113,10 @@ Country, Region and City are pickers loaded from ProxyHat's public location list
 
 By default every execution gets a **fresh rotating IP**. Turn **Sticky Session** on to pin one IP for the TTL — useful for multi-step flows against the same site.
 
+## Example workflows
+
+[`examples/`](examples/) has three importable workflows built from stock n8n nodes and the ProxyHat API — scrape a page from a residential IP, compare prices across countries with a Slack digest, and a Slack alert when traffic runs low. They work on n8n Cloud too, where community nodes may not be available.
+
 ## How it works
 
 The node resolves your gateway credentials once (via the official [`proxyhat`](https://www.npmjs.com/package/proxyhat) SDK — an API key auto-picks an active sub-user), then builds a gateway URL per item with ProxyHat's targeting grammar. **Get Proxy URL** hands that URL to a downstream HTTP Request node; **Fetch URL** routes the request through the gateway itself using n8n's built-in HTTP helper. URL building is fully offline; the only network call is the one-time sub-user lookup when you authenticate with an API key.

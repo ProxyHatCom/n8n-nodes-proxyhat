@@ -1,0 +1,341 @@
+{
+  "name": "Scrape any web page through ProxyHat rotating residential proxies",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Scrape any page through rotating residential proxies\nFetches a web page from a real residential IP in the country you pick and extracts the title, the main heading and the visible text. Use it when a site blocks datacenter IPs or shows different content per country.\n\n### Who is it for\nPrice and SEO monitoring, lead research, checking how your own site looks abroad.\n\n### How it works\n1. **Settings** holds the page URL, the country and your sub-user.\n2. **Sub-user set?** stops early with a clear message if the UUID is missing.\n3. **Get proxy URL** asks the ProxyHat API for a ready proxy URL (`POST /v1/proxy-descriptors`), so no proxy password is stored in the workflow.\n4. **Fetch page via proxy** downloads the page through `gate.proxyhat.com` (up to 3 tries, each on a fresh IP).\n5. **Extract content** returns `title`, `h1` and `text`.\n\n### Setup (5 min)\n1. Sign up at [proxyhat.com](https://proxyhat.com) and buy any traffic package.\n2. Create an API key: Dashboard -> Settings -> API keys.\n3. In n8n create a **Header Auth** credential (call it e.g. `ProxyHat API key`):\n   - Name: `Authorization`\n   - Value: `Bearer <your API key>`\n   and select it in every ProxyHat HTTP node.\n4. Copy your sub-user UUID (Dashboard -> Sub-users) into **Settings**.\n\n### Limitations\n- Pages rendered by JavaScript return their raw HTML only.\n- Each run uses traffic from your balance (a typical page is 0.1-2 MB).\n- Respect the target site's terms and robots rules.\n\nTested with n8n 3.6.8 (self-hosted). Uses only built-in nodes.\nDocs: [docs.proxyhat.com](https://docs.proxyhat.com/connecting)",
+        "height": 780,
+        "width": 520
+      },
+      "id": "ac60a8a7-4821-5da8-8066-38467558f9e0",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Change me\nSet `target_url`, `country` (ISO code such as `us`, `de`, `gb`, or `any`) and `sub_user_uuid` in **Settings**. Swap the manual trigger for a Schedule or Webhook trigger to run it automatically.",
+        "height": 580,
+        "width": 520,
+        "color": 5
+      },
+      "id": "b79a62db-3fd8-5d63-8c8e-3fae06f9fbc8",
+      "name": "Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -140,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Get a proxy\nOne API call returns a proxy URL for the chosen country. API errors go to the lower branch: `401` = wrong or revoked API key, `402` = traffic balance is empty, `404`/`422` = check the sub-user UUID and country, `429` = slow down.",
+        "height": 580,
+        "width": 280,
+        "color": 7
+      },
+      "id": "e37f4c14-3b85-5035-bd39-ca71fc72e07c",
+      "name": "Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        400,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Fetch and extract\nThe page is downloaded through the proxy and parsed. Edit the CSS selectors in **Extract content** to pull prices, links or any other element.",
+        "height": 580,
+        "width": 520,
+        "color": 7
+      },
+      "id": "d1c990ac-6731-5809-9402-272a4aec8d2e",
+      "name": "Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        700,
+        -140
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "7787d2df-44ee-503b-aa62-17e944496ab2",
+      "name": "When clicking ‘Test workflow’",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "db4d8a8b-9e27-5ef6-8217-d1528270be12",
+              "name": "target_url",
+              "value": "https://example.com",
+              "type": "string"
+            },
+            {
+              "id": "453fb3fb-5b2c-5eac-a7a2-29dddadcd4c3",
+              "name": "country",
+              "value": "us",
+              "type": "string"
+            },
+            {
+              "id": "50c79b45-825f-555f-9d71-73bd4d4fa7cd",
+              "name": "sub_user_uuid",
+              "value": "PASTE-YOUR-SUB-USER-UUID",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9d8330cc-d963-5c11-aee7-2023c01c39e8",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        100,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a9bb1581-5be5-5ad8-80c4-b5c22071015d",
+              "leftValue": "={{ $json.sub_user_uuid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "41eb72df-a8f0-596a-bf98-a25c226972fa",
+              "leftValue": "={{ $json.sub_user_uuid }}",
+              "rightValue": "PASTE-YOUR-SUB-USER-UUID",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2d6b77ae-aac8-561c-8dc0-a984d59857ec",
+      "name": "Sub-user set?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        280,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "Paste your sub-user UUID into the Settings node (Dashboard -> Sub-users)."
+      },
+      "id": "6b2ae4c8-c5a0-578d-a577-263dd6ccb962",
+      "name": "Missing sub-user",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        280,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.proxyhat.com/v1/proxy-descriptors",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sub_user_uuid: $json.sub_user_uuid, protocol: \"http\", location: { country: $json.country } }) }}",
+        "options": {}
+      },
+      "id": "375f5980-af85-5224-a3f7-23428404238d",
+      "name": "Get proxy URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        100
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "errorMessage": "={{ 'ProxyHat API: ' + ($json.error?.message || 'request failed') + ' (401 = check the API key, 402 = top up traffic, 404/422 = check the sub-user UUID)' }}"
+      },
+      "id": "eb10d1bf-9cdd-520b-b7cf-bfd6e05f926f",
+      "name": "ProxyHat API error",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        480,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Settings').item.json.target_url }}",
+        "options": {
+          "proxy": "={{ $json.payload.url }}",
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "80fcecd3-5caf-5e85-b7c3-e73f3b542272",
+      "name": "Fetch page via proxy",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        100
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "data",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "title",
+              "cssSelector": "title"
+            },
+            {
+              "key": "h1",
+              "cssSelector": "h1"
+            },
+            {
+              "key": "text",
+              "cssSelector": "body"
+            }
+          ]
+        },
+        "options": {
+          "trimValues": true,
+          "cleanUpText": true
+        }
+      },
+      "id": "874c3389-3f14-55da-9581-e715a41ce761",
+      "name": "Extract content",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1000,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "When clicking ‘Test workflow’": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Sub-user set?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sub-user set?": {
+      "main": [
+        [
+          {
+            "node": "Get proxy URL",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Missing sub-user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get proxy URL": {
+      "main": [
+        [
+          {
+            "node": "Fetch page via proxy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "ProxyHat API error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch page via proxy": {
+      "main": [
+        [
+          {
+            "node": "Extract content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
