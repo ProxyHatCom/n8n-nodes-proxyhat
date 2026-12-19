@@ -1,0 +1,656 @@
+{
+  "name": "Compare product prices across countries with ProxyHat residential proxies",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Compare a product page across countries\nOpens the same product pages from residential IPs in several countries and compares the price and the title each country sees. When the spread between countries is above your threshold, or a page could not be checked, it posts one digest to Slack.\n\n### Who is it for\nE-commerce and pricing teams checking geo-pricing, marketplaces and travel sites, and anyone verifying that their own store shows the right price abroad.\n\n### How it works\n1. **Settings** holds the pages, the countries, the CSS selectors and the threshold.\n2. **Build page x country list** makes one job per pair.\n3. **Loop over pages** handles one job at a time with a short pause between them.\n4. **Get proxy URL** asks the ProxyHat API for a proxy in that country (`POST /v1/proxy-descriptors`), so no proxy password is stored in the workflow.\n5. **Fetch page via proxy** downloads the page (3 tries), **Extract price and title** and **Normalize price** turn it into a number and a currency.\n6. A failed request is recorded and the loop goes on.\n7. **Compare countries** works out min, max and the spread per page; **Anything to report?** sends the digest only when needed.\n\n### Setup (10 min)\n1. Sign up at [proxyhat.com](https://proxyhat.com) and buy any traffic package.\n2. Create an API key: Dashboard -> Settings -> API keys.\n3. In n8n create a **Header Auth** credential (call it e.g. `ProxyHat API key`):\n   - Name: `Authorization`\n   - Value: `Bearer <your API key>`\n   and select it in every ProxyHat HTTP node.\n4. Copy your sub-user UUID (Dashboard -> Sub-users) into **Settings**.\n5. Connect Slack and pick a channel in **Send geo digest** (or swap it for Email, Telegram or Discord).\n6. Put your pages and selectors into **Settings**, click **Run now** to test, then activate the workflow.\n\n### Limitations\n- Pages rendered by JavaScript return their raw HTML only; the selectors must match it.\n- A spread is computed only when all countries show the same currency; otherwise the digest says the currencies differ.\n- Each check uses traffic from your balance (a typical page is 0.1-2 MB).\n- Respect the target site's terms and robots rules.\n\nTested with n8n 3.6.8 (self-hosted). Uses only built-in nodes.\nDocs: [docs.proxyhat.com](https://docs.proxyhat.com/connecting)",
+        "height": 900,
+        "width": 560
+      },
+      "id": "ac60a8a7-4821-5da8-8066-38467558f9e0",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -1000,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Change me\n- `urls`: one product page per line.\n- `countries`: ISO codes separated by commas (`us, gb, de, fr, jp`). ProxyHat residential proxies cover 150+ countries.\n- `price_selector` / `title_selector`: CSS selectors for your site (the defaults fit the demo store books.toscrape.com).\n- `alert_threshold_percent`: alert when the highest price is this much above the lowest.\n- `sub_user_uuid`: your ProxyHat sub-user.",
+        "height": 620,
+        "width": 620,
+        "color": 5
+      },
+      "id": "b79a62db-3fd8-5d63-8c8e-3fae06f9fbc8",
+      "name": "Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -400,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. One country at a time\nFor every page x country pair: get a proxy in that country, fetch the page, extract and normalize the price, wait 2 seconds, next pair. API errors and failed fetches go to **Record failure** and the loop continues: `401` = wrong or revoked API key, `402` = traffic balance is empty, `404`/`422` = check the sub-user UUID and country, `429` = slow down.",
+        "height": 620,
+        "width": 1120,
+        "color": 7
+      },
+      "id": "e37f4c14-3b85-5035-bd39-ca71fc72e07c",
+      "name": "Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        -200
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Compare and notify\n**Compare countries** builds a per-page table (country -> price), the min, max and spread, and flags different titles or currencies. Slack gets one message only when something differs or a check failed. Swap Slack for Google Sheets to keep a price history.",
+        "height": 620,
+        "width": 640,
+        "color": 7
+      },
+      "id": "d1c990ac-6731-5809-9402-272a4aec8d2e",
+      "name": "Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1380,
+        -200
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "8c740eda-580f-56be-9f48-d6ba64950f0b",
+      "name": "Run now",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -360,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "id": "1302725f-a92c-545c-b996-989769d28bb3",
+      "name": "Every day at 8:00",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -360,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "98eb1bef-411f-546f-9f97-7ba8da962bee",
+              "name": "urls",
+              "type": "string",
+              "value": "https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html\nhttps://books.toscrape.com/catalogue/tipping-the-velvet_999/index.html"
+            },
+            {
+              "id": "931e5301-a133-5a9e-aba8-8a34ae20d7b8",
+              "name": "countries",
+              "value": "us, gb, de, fr, jp",
+              "type": "string"
+            },
+            {
+              "id": "b90e8dad-add9-5884-93ac-df9899f23656",
+              "name": "price_selector",
+              "value": ".product_main .price_color",
+              "type": "string"
+            },
+            {
+              "id": "5e9e0fc9-95c3-5caa-b5d7-0d7d5e492364",
+              "name": "title_selector",
+              "value": ".product_main h1",
+              "type": "string"
+            },
+            {
+              "id": "2a6927a6-73b8-57df-b202-1b8475ef7d44",
+              "name": "alert_threshold_percent",
+              "value": 5,
+              "type": "number"
+            },
+            {
+              "id": "6032d892-a247-5674-b532-2a9f5358dc01",
+              "name": "sub_user_uuid",
+              "value": "PASTE-YOUR-SUB-USER-UUID",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9d8330cc-d963-5c11-aee7-2023c01c39e8",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -140,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "60f66f05-8289-5ceb-93c4-d26f6d8dabee",
+              "leftValue": "={{ $json.sub_user_uuid }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "ac518c0c-a47d-5357-9fe0-de32fc3641d7",
+              "leftValue": "={{ $json.sub_user_uuid }}",
+              "rightValue": "PASTE-YOUR-SUB-USER-UUID",
+              "operator": {
+                "type": "string",
+                "operation": "notEquals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2d6b77ae-aac8-561c-8dc0-a984d59857ec",
+      "name": "Sub-user set?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        60,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "errorMessage": "Paste your sub-user UUID into the Settings node (Dashboard -> Sub-users)."
+      },
+      "id": "6b2ae4c8-c5a0-578d-a577-263dd6ccb962",
+      "name": "Missing sub-user",
+      "type": "n8n-nodes-base.stopAndError",
+      "typeVersion": 1,
+      "position": [
+        60,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// One item per page x country pair.\nconst s = $input.first().json;\nconst urls = String(s.urls).split(/[\\n,]+/).map(u => u.trim()).filter(Boolean);\nconst countries = String(s.countries).split(/[\\s,]+/).map(c => c.trim().toLowerCase()).filter(Boolean);\nif (!urls.length || !countries.length) {\n  throw new Error('Settings: add at least one URL to `urls` and one country code to `countries`.');\n}\nconst jobs = [];\nfor (const url of urls) {\n  for (const country of countries) {\n    jobs.push({ json: { url, country, sub_user_uuid: s.sub_user_uuid } });\n  }\n}\nreturn jobs;"
+      },
+      "id": "4482a826-a9ba-57de-9766-b145fb0b3d4e",
+      "name": "Build page x country list",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        280,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "id": "820556e2-b739-5a07-8143-4ff3b5bc1d22",
+      "name": "Loop over pages",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        500,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.proxyhat.com/v1/proxy-descriptors",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ sub_user_uuid: $json.sub_user_uuid, protocol: \"http\", location: { country: $json.country } }) }}",
+        "options": {}
+      },
+      "id": "375f5980-af85-5224-a3f7-23428404238d",
+      "name": "Get proxy URL",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        720,
+        200
+      ],
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "url": "={{ $('Loop over pages').item.json.url }}",
+        "options": {
+          "proxy": "={{ $json.payload.url }}",
+          "response": {
+            "response": {
+              "responseFormat": "text"
+            }
+          },
+          "timeout": 60000
+        }
+      },
+      "id": "80fcecd3-5caf-5e85-b7c3-e73f3b542272",
+      "name": "Fetch page via proxy",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        940,
+        200
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "operation": "extractHtmlContent",
+        "dataPropertyName": "data",
+        "extractionValues": {
+          "values": [
+            {
+              "key": "price",
+              "cssSelector": "={{ $('Settings').first().json.price_selector }}"
+            },
+            {
+              "key": "title",
+              "cssSelector": "={{ $('Settings').first().json.title_selector }}"
+            }
+          ]
+        },
+        "options": {
+          "trimValues": true,
+          "cleanUpText": true
+        }
+      },
+      "id": "384fed83-3c67-5eac-a25a-6ffc71da9f4c",
+      "name": "Extract price and title",
+      "type": "n8n-nodes-base.html",
+      "typeVersion": 1.2,
+      "position": [
+        1160,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Turn the scraped price text into a number and a currency.\nconst job = $('Loop over pages').item.json;\nconst raw = String($json.price || '').trim();\nconst title = String($json.title || '').trim();\n\nconst SYMBOLS = { '$': 'USD', '\\u00a3': 'GBP', '\\u20ac': 'EUR', '\\u00a5': 'JPY', '\\u20b9': 'INR', '\\u20bd': 'RUB' };\nlet currency = (raw.match(/\\b[A-Z]{3}\\b/) || [])[0] || null;\nif (!currency) {\n  for (const [sym, code] of Object.entries(SYMBOLS)) {\n    if (raw.includes(sym)) { currency = code; break; }\n  }\n}\n\n// \"1,234.56\", \"1.234,56\", \"1 234,56\" and \"1234\" all become 1234.56 / 1234\nlet num = raw.replace(/[^0-9.,]/g, '');\nconst lastComma = num.lastIndexOf(','), lastDot = num.lastIndexOf('.');\nif (lastComma > lastDot) {\n  num = num.replace(/\\./g, '').replace(',', '.');   // comma is the decimal mark\n} else {\n  num = num.replace(/,/g, '');                      // comma groups thousands\n}\nconst price = num ? Number(num) : NaN;\n\nreturn { json: {\n  url: job.url,\n  country: job.country,\n  ok: Number.isFinite(price),\n  title,\n  price: Number.isFinite(price) ? price : null,\n  currency,\n  raw_price: raw,\n  error: Number.isFinite(price) ? null : 'No price found: check `price_selector` in Settings.',\n} };"
+      },
+      "id": "ee624fc9-b4d1-572f-9090-1359bbd3ef52",
+      "name": "Normalize price",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1160,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fb7c3de5-9544-5601-b166-116dafd9f845",
+              "name": "url",
+              "value": "={{ $('Loop over pages').item.json.url }}",
+              "type": "string"
+            },
+            {
+              "id": "b1074e35-5ca1-5223-991e-224bd0fe611c",
+              "name": "country",
+              "value": "={{ $('Loop over pages').item.json.country }}",
+              "type": "string"
+            },
+            {
+              "id": "558ef7de-92ac-5218-9029-b31f624f4982",
+              "name": "ok",
+              "value": false,
+              "type": "boolean"
+            },
+            {
+              "id": "896b5fdd-ef89-5535-a313-07f65a21c70f",
+              "name": "error",
+              "type": "string",
+              "value": "={{ $json.error?.message || 'request failed' }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0a2e8178-9291-5f54-9458-bb586f1773e6",
+      "name": "Record failure",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1060,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 2,
+        "unit": "seconds"
+      },
+      "id": "8db62cc0-5e78-55e4-9b54-8777acc50444",
+      "name": "Pause 2 s",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1300,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Group results by page and compare countries.\nconst s = $('Settings').first().json;\nconst threshold = Number(s.alert_threshold_percent);\nconst rows = $input.all().map(i => i.json);\n\nconst byUrl = {};\nfor (const r of rows) (byUrl[r.url] = byUrl[r.url] || []).push(r);\n\nconst pages = [];\nconst lines = [];\nfor (const [url, list] of Object.entries(byUrl)) {\n  const ok = list.filter(r => r.ok);\n  const failed = list.filter(r => !r.ok);\n  const currencies = [...new Set(ok.map(r => r.currency || '?'))];\n  const titles = [...new Set(ok.map(r => r.title))];\n  const page = {\n    url,\n    prices: Object.fromEntries(ok.map(r => [r.country.toUpperCase(), `${r.price} ${r.currency || ''}`.trim()])),\n    failed: failed.map(r => `${r.country.toUpperCase()}: ${r.error}`),\n    titles_differ: titles.length > 1,\n    currencies_differ: currencies.length > 1,\n    spread_percent: null,\n  };\n  if (ok.length > 1 && currencies.length === 1) {\n    const prices = ok.map(r => r.price);\n    const min = Math.min(...prices), max = Math.max(...prices);\n    page.min = min;\n    page.max = max;\n    page.spread_percent = min > 0 ? Number(((max - min) / min * 100).toFixed(2)) : 0;\n  }\n  page.different = (page.spread_percent !== null && page.spread_percent > threshold)\n    || page.titles_differ || page.currencies_differ;\n  pages.push(page);\n\n  if (page.different || failed.length) {\n    lines.push(`*${url}*`);\n    for (const r of ok) lines.push(`  ${r.country.toUpperCase()}: ${r.raw_price}  (${r.title.slice(0, 60)})`);\n    if (page.spread_percent !== null && page.spread_percent > threshold) {\n      lines.push(`  Spread ${page.spread_percent}% (alert above ${threshold}%)`);\n    }\n    if (page.currencies_differ) lines.push(`  Different currencies: ${currencies.join(', ')}`);\n    if (page.titles_differ) lines.push('  The page title differs between countries');\n    for (const f of page.failed) lines.push(`  Failed ${f}`);\n  }\n}\n\nconst differing = pages.filter(p => p.different).length;\nconst failedChecks = rows.filter(r => !r.ok).length;\nreturn [{ json: {\n  alert: lines.length > 0,\n  differing_pages: differing,\n  failed_checks: failedChecks,\n  checks: rows.length,\n  message: lines.length\n    ? `Geo check: ${differing} page(s) differ by country, ${failedChecks} failed check(s)\\n` + lines.join('\\n')\n    : `Geo check: ${pages.length} page(s) look the same in every country.`,\n  pages,\n} }];"
+      },
+      "id": "cb85c0f2-ac69-5147-abdf-007ba36dc53e",
+      "name": "Compare countries",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1440,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "73d529ad-a943-54b9-8b95-59d5d422aba4",
+              "leftValue": "={{ $json.alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7996fa8c-3bb4-5a9f-a722-6f67a7753db0",
+      "name": "Anything to report?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1660,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "text": "={{ $json.message }}",
+        "otherOptions": {}
+      },
+      "id": "311046a5-c7f6-5d80-a9d7-5d5205670dd7",
+      "name": "Send geo digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1880,
+        -100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "b6635e27-735b-588b-b5a5-a9767176f2d0",
+      "name": "No geo differences",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1880,
+        100
+      ]
+    }
+  ],
+  "connections": {
+    "Run now": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every day at 8:00": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "Sub-user set?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sub-user set?": {
+      "main": [
+        [
+          {
+            "node": "Build page x country list",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Missing sub-user",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build page x country list": {
+      "main": [
+        [
+          {
+            "node": "Loop over pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop over pages": {
+      "main": [
+        [
+          {
+            "node": "Compare countries",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get proxy URL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get proxy URL": {
+      "main": [
+        [
+          {
+            "node": "Fetch page via proxy",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch page via proxy": {
+      "main": [
+        [
+          {
+            "node": "Extract price and title",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Record failure",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract price and title": {
+      "main": [
+        [
+          {
+            "node": "Normalize price",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize price": {
+      "main": [
+        [
+          {
+            "node": "Pause 2 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Record failure": {
+      "main": [
+        [
+          {
+            "node": "Pause 2 s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pause 2 s": {
+      "main": [
+        [
+          {
+            "node": "Loop over pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compare countries": {
+      "main": [
+        [
+          {
+            "node": "Anything to report?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything to report?": {
+      "main": [
+        [
+          {
+            "node": "Send geo digest",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No geo differences",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

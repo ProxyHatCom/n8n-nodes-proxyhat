@@ -1,0 +1,298 @@
+{
+  "name": "Slack alert when ProxyHat proxy traffic is running low",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Get alerted before your proxy traffic runs out\nEvery 6 hours this workflow reads your ProxyHat account and posts to Slack when a sub-user has used most of its traffic limit or the account pool is almost empty, so scrapers and agents never stop mid-job. If the check itself fails (bad key, API down) you get a Slack message about that too.\n\n### Who is it for\nTeams running scrapers, bots or AI agents on ProxyHat residential or mobile proxies.\n\n### How it works\n1. **Every 6 hours** starts the check.\n2. **List sub-users** calls `GET /v1/sub-users` (limits, usage and the pool, in bytes).\n3. **Find low traffic** flags limited sub-users at or above `alert_percent` and a pool below `min_pool_gb`.\n4. **Anything to report?** posts to Slack only when something was flagged.\n\n### Setup (5 min)\n1. Sign up at [proxyhat.com](https://proxyhat.com) and buy any traffic package.\n2. Create an API key: Dashboard -> Settings -> API keys.\n3. In n8n create a **Header Auth** credential (call it e.g. `ProxyHat API key`):\n   - Name: `Authorization`\n   - Value: `Bearer <your API key>`\n   and select it in every ProxyHat HTTP node.\n4. Connect Slack and pick a channel in both Slack nodes (or swap them for Email, Telegram or Discord).\n5. Adjust the numbers in **Settings**, then activate the workflow.\n\n### Limitations\n- Usage figures update every few minutes, not in real time.\n- Sub-users without a traffic limit are covered by the pool check only.\n\nTested with n8n 3.6.8 (self-hosted). Uses only built-in nodes.\nAPI reference: [docs.proxyhat.com](https://docs.proxyhat.com)",
+        "height": 760,
+        "width": 520
+      },
+      "id": "ac60a8a7-4821-5da8-8066-38467558f9e0",
+      "name": "Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -780,
+        -300
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 1. Change me\n`alert_percent`: warn when a sub-user has used this share of its limit.\n`min_pool_gb`: warn when the account balance drops below this.",
+        "height": 580,
+        "width": 400,
+        "color": 5
+      },
+      "id": "b79a62db-3fd8-5d63-8c8e-3fae06f9fbc8",
+      "name": "Step 1",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -160,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 2. Read usage\nOne API call, then plain JavaScript (no extra packages). API errors go to the lower branch: `401` = wrong or revoked API key, `402` = traffic balance is empty, `404`/`422` = check the sub-user UUID and country, `429` = slow down.",
+        "height": 580,
+        "width": 460,
+        "color": 7
+      },
+      "id": "e37f4c14-3b85-5035-bd39-ca71fc72e07c",
+      "name": "Step 2",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        260,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "content": "### 3. Notify\nSlack gets a message only when there is something to do.",
+        "height": 580,
+        "width": 460,
+        "color": 7
+      },
+      "id": "d1c990ac-6731-5809-9402-272a4aec8d2e",
+      "name": "Step 3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        740,
+        -140
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "b92378f5-f2ec-543b-a4a6-256f29a6e3d4",
+      "name": "Every 6 hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -120,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "79186444-62e4-5bd2-9101-39458f74a736",
+              "name": "alert_percent",
+              "value": 80,
+              "type": "number"
+            },
+            {
+              "id": "361b6993-8c3f-5118-ab80-c9f65000d8a4",
+              "name": "min_pool_gb",
+              "value": 1,
+              "type": "number"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9d8330cc-d963-5c11-aee7-2023c01c39e8",
+      "name": "Settings",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        80,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.proxyhat.com/v1/sub-users",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {}
+      },
+      "id": "34e5df72-a043-55a5-8edb-4300911f3f2c",
+      "name": "List sub-users",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        100
+      ],
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "// ProxyHat counts 1 GB = 10^9 bytes\nconst GB = 1e9;\nconst s = $('Settings').first().json;\nconst threshold = Number(s.alert_percent);   // e.g. 80\nconst minPoolGb = Number(s.min_pool_gb);     // e.g. 1\n\nconst res = $input.first().json;\nconst meta = res.meta || {};\nconst users = Array.isArray(res.payload) ? res.payload : [];\nconst lines = [];\n\nconst poolGb = (meta.traffic_total_remaining || 0) / GB;\nif (poolGb < minPoolGb) {\n  lines.push(`Account pool: only ${poolGb.toFixed(2)} GB left (alert below ${minPoolGb} GB).`);\n}\n\nfor (const u of users) {\n  // unlimited sub-users draw from the pool, which is checked above\n  if (u.lifecycle_status !== 'active' || !u.is_traffic_limited || !u.traffic_limit) continue;\n  const pct = (u.used_traffic / u.traffic_limit) * 100;\n  if (pct >= threshold) {\n    lines.push(`${u.name || u.proxy_username}: ${(u.used_traffic / GB).toFixed(2)} of ` +\n      `${(u.traffic_limit / GB).toFixed(2)} GB used (${pct.toFixed(0)}%).`);\n  }\n}\n\nreturn [{ json: {\n  alert: lines.length > 0,\n  message: lines.length\n    ? 'ProxyHat traffic alert\\n' + lines.map(l => '- ' + l).join('\\n')\n    : `All good: ${users.length} sub-user(s) below ${threshold}%, pool ${poolGb.toFixed(2)} GB.`,\n  pool_gb: Number(poolGb.toFixed(3)),\n  sub_users_checked: users.length,\n} }];"
+      },
+      "id": "6280229f-3271-58c4-909b-f4976185a8d7",
+      "name": "Find low traffic",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "64a9d057-051d-5194-81f8-ff37f7fadc15",
+              "leftValue": "={{ $json.alert }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "7996fa8c-3bb4-5a9f-a722-6f67a7753db0",
+      "name": "Anything to report?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        780,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "text": "={{ $json.message }}",
+        "otherOptions": {}
+      },
+      "id": "044b570d-0c99-5056-95e9-f963d48bab26",
+      "name": "Send Slack alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        1020,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "",
+          "mode": "list",
+          "cachedResultName": ""
+        },
+        "text": "={{ 'ProxyHat traffic check failed: ' + ($json.error?.message || 'unknown error') + '. 401 = check the API key, 402 = top up traffic.' }}",
+        "otherOptions": {}
+      },
+      "id": "60db720c-59fd-5921-8722-4c9748a0e47d",
+      "name": "Report failed check",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.3,
+      "position": [
+        520,
+        320
+      ]
+    }
+  ],
+  "connections": {
+    "Every 6 hours": {
+      "main": [
+        [
+          {
+            "node": "Settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Settings": {
+      "main": [
+        [
+          {
+            "node": "List sub-users",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "List sub-users": {
+      "main": [
+        [
+          {
+            "node": "Find low traffic",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Report failed check",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Find low traffic": {
+      "main": [
+        [
+          {
+            "node": "Anything to report?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything to report?": {
+      "main": [
+        [
+          {
+            "node": "Send Slack alert",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    }
+  },
+  "pinData": {},
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}
